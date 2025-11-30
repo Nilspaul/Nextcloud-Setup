@@ -1,0 +1,77 @@
+services:
+  mariadb:
+    image: mariadb:11
+    container_name: nextcloud_mariadb_1
+    restart: always
+    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW --innodb-file-per-table=1
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+    volumes:
+      - "${NC_DB}:/var/lib/mysql"
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 --silent || mysqladmin ping -h 127.0.0.1 --silent || mariadb-admin ping -uroot -p$${MYSQL_ROOT_PASSWORD} --silent || mysqladmin ping -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  nextcloud:
+    image: nextcloud:32-apache
+    container_name: nextcloud
+    restart: always
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      - MYSQL_HOST=${DB_HOST}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - NEXTCLOUD_TRUSTED_DOMAINS=${NEXTCLOUD_TRUSTED_DOMAINS}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES}
+      - OVERWRITEHOST=${OVERWRITEHOST}
+      - OVERWRITEPROTOCOL=${OVERWRITEPROTOCOL}
+      - OVERWRITECLIURL=${OVERWRITECLIURL}
+      - OVERWRITEWEBROOT=${OVERWRITEWEBROOT}
+      - APACHE_BODY_LIMIT=0
+
+    volumes:
+      - "${NC_APPS}:/var/www/html/custom_apps"
+      - "${NC_CONFIG}:/var/www/html/config"
+      - "${NC_DATA}:/var/www/html/data"
+
+  tileportals:
+    image: nilspaul/tileportals:latest
+    container_name: tileportals
+    restart: unless-stopped
+    expose:
+      - "${TILEPORTALS_PORT}"
+    # Optional: eigenes App-Verzeichnis mounten
+    # volumes:
+    #   - "${TILEPORTALS_DIR}:/app"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    volumes:
+      - "${CLOUDFLARED_DIR}:/home/nonroot/.cloudflared:ro"
+
+  nginx:
+    image: nginx:alpine
+    container_name: ${NGINX_CONTAINER}
+    restart: always
+    depends_on:
+      - nextcloud
+      - tileportals
+    ports:
+      - "${HTTP_PORT}:80"
+    volumes:
+      - type: bind
+        source: "${NGINX_CONF}"
+        target: /etc/nginx/nginx.conf
+        read_only: true
+
