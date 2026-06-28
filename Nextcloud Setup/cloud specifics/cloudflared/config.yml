@@ -1,0 +1,11 @@
+tunnel: 1cd6fa30-cc94-4618-9481-539c92881ffa
+credentials-file: /home/nonroot/.cloudflared/1cd6fa30-cc94-4618-9481-539c92881ffa.json
+
+ingress:
+  - hostname: tile-portals.de
+    service: http://nginx:80
+
+  - hostname: homeassistant.tile-portals.de
+    service: http://nginx:80
+
+  - service: http_status:404

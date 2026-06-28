@@ -18,7 +18,7 @@ services:
       retries: 20
 
   nextcloud:
-    image: nextcloud:32-apache
+    image: nextcloud:33-apache
     container_name: nextcloud
     restart: always
     depends_on:
@@ -41,6 +41,19 @@ services:
       - "${NC_APPS}:/var/www/html/custom_apps"
       - "${NC_CONFIG}:/var/www/html/config"
       - "${NC_DATA}:/var/www/html/data"
+      
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    privileged: true
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - "${BASE_DIR}/homeassistant:/config"
+      - "/run/dbus:/run/dbus:ro"
+    expose:
+      - "8123"
 
   tileportals:
     image: nilspaul/tileportals:latest
@@ -67,6 +80,7 @@ services:
     depends_on:
       - nextcloud
       - tileportals
+      - homeassistant
     ports:
       - "${HTTP_PORT}:80"
     volumes:
@@ -74,4 +88,15 @@ services:
         source: "${NGINX_CONF}"
         target: /etc/nginx/nginx.conf
         read_only: true
-
+        
+  # esphome:
+  #   image: ghcr.io/esphome/esphome:latest
+  #   container_name: esphome
+  #   restart: unless-stopped
+  #   network_mode: host
+  #   privileged: true
+  #   environment:
+  #     - TZ=Europe/Berlin
+  #   volumes:
+  #     - "${BASE_DIR}/esphome:/config"
+  #     - "/etc/localtime:/etc/localtime:ro"
